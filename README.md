@@ -1,8 +1,12 @@
 # Synapse · AI Agent Playground
 
-The visual workflow runner uses a validated DAG, deterministic retrieval and citation tools, pause and step controls, failure injection, and trace history. Use the built-in question to follow the sample workflow, then change the graph by importing valid workflow JSON.
+**See what an AI workflow does, one step at a time.** Synapse shows how a question moves through document retrieval, tool execution, and a final answer. Each step leaves a trace you can inspect to see what ran, what failed, and what retried.
 
-[Live application](https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/synapse.html)
+[Try the live demo](https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/synapse.html) and run the sample question. Then step through the same workflow with failure injection enabled to watch a tool fail and recover.
+
+## How it works
+
+The runner validates the workflow graph before executing it. You can pause and resume, inspect trace history, and import a workflow as JSON. The demo uses deterministic retrieval and citation tools.
 
 ## Run locally
 
