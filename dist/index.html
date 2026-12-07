@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Edit a retrieval workflow, pause at each node and inspect what the runner executed."><title>Synapse · Purvaa Parekh</title><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/engineering.css"><script type="module" src="/ai/synapse.mjs"></script></head>
+<body class="shell agent"><nav aria-label="Project navigation"><a class="brand" href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/"><span>PP</span>Purvaa Parekh</a><div class="links"><a href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/#projects">All projects</a><a href="https://github.com/purvaparekh111">GitHub</a></div></nav>
+<main class="section"><header class="heading"><h1>Synapse</h1><h2>AI Agent Playground</h2><p>Edit a retrieval workflow, pause at each node and inspect what the runner executed.</p></header>
+<div class="workspace">
+ <aside class="panel stack"><h2>Run controls</h2><label>Question<input id="question" maxlength="300" value="Who approves workspace permissions?"></label>
+ <label class="check"><input type="checkbox" id="retry"> Inject one retryable tool failure</label>
+ <div class="actions"><button class="primary" id="start">Run workflow</button><button id="step">Step</button><button id="pause" disabled>Pause</button></div>
+ <p id="status" role="status"></p>
+ <hr class="rule">
+ <details><summary>Import or edit DAG</summary><div class="stack"><label>Workflow JSON<textarea id="workflow" maxlength="16000" rows="12" spellcheck="false"></textarea></label><div class="actions"><button id="load">Apply workflow</button><button id="export">Export</button><button id="reset">Restore sample</button></div></div></details>
+ </aside>
+ <div class="stack">
+ <section class="panel stack"><div><h2>Workflow canvas</h2><p class="small">Drag a node or use its arrow keys to move it. Select a node to inspect its dependencies.</p></div>
+ <div class="graph" id="graph"><canvas aria-hidden="true"></canvas><div class="nodes"></div></div><div id="node-info"></div></section>
+ <section class="panel stack"><h2>Execution trace</h2><div id="trace" class="timeline" aria-live="polite"></div></section>
+ <section class="panel stack"><h2>Run history</h2><div id="history"></div><button id="clear-history">Clear history</button></section>
+ </div>
+</div></main>
+<footer><a href="https://purvaa-parekh-ai-engineer.jammytrillium4.chatgpt.site/#projects">All engineering projects</a></footer></body></html>
