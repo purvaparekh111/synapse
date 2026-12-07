@@ -13,14 +13,17 @@ let buttons = new Map();
 let run;
 let timer;
 let selected;
-let history = readStored('synapse-history-v1', []);
+const savedHistory = readStored('synapse-history-v1', []);
+let history = Array.isArray(savedHistory) ? savedHistory.filter(record => Array.isArray(record?.entries)) : [];
 const titles = {input:'Input', retrieve:'Retrieve', condition:'Evidence?', tool:'Cite tool', memory:'Memory', answer:'Answer'};
 
 function layout() {
+  graph.style.minHeight = Math.max(302, Math.ceil(definition.length / 3) * 65 + 80) + 'px';
   for (const node of definition) {
     const index = definition.indexOf(node);
     node.x ??= .15 + (index % 3) * .35;
-    node.y ??= .25 + (Math.floor(index / 3) / Math.max(1, Math.ceil(definition.length / 3) - 1)) * .50;
+    const rows = Math.ceil(definition.length / 3);
+    node.y ??= (Math.floor(index / 3) + .5) / rows;
     const button = buttons.get(node.id);
     button.style.left = node.x * 100 + '%';
     button.style.top = node.y * 100 + '%';
@@ -96,6 +99,7 @@ function next() {
   if (!run || run.done) {
     if (!$('question').value.trim()) { $('status').textContent = 'Enter a question.'; return; }
     run = createRun(definition, $('question').value.trim(), sampleRun, {injectFailure: $('retry').checked});
+    $('question').disabled = $('retry').disabled = true;
     for (const button of buttons.values()) delete button.dataset.state;
   }
   run.step();
@@ -104,11 +108,14 @@ function next() {
   $('trace').replaceChildren(...timeline.map(entry => row(entry.node + ' · ' + entry.status + ' · ' + entry.ms.toFixed(2) + ' ms', entry.detail)));
   layout();
   if (!run.done) {
+    $('start').textContent = timer ? 'Running…' : 'Resume workflow';
     $('status').textContent = (timer ? 'Running' : 'Paused after') + ' · ' + (timeline[0]?.node || 'input');
     return;
   }
   stop();
   const outcome = run.failed ? 'Failed' : 'Completed';
+  $('question').disabled = $('retry').disabled = false;
+  $('start').textContent = 'Run workflow';
   $('status').textContent = outcome + ' · ' + run.memory.length + ' memory entries';
   history.unshift({outcome, entries: run.trace.map(({node, status}) => ({node, status}))});
   history = history.slice(0, 10);
@@ -124,10 +131,12 @@ $('start').onclick = () => {
   next();
 };
 $('step').onclick = next;
-$('pause').onclick = () => { stop(); $('status').textContent = 'Paused. Step or run to resume.'; };
+$('pause').onclick = () => { stop(); $('start').textContent = 'Resume workflow'; $('status').textContent = 'Paused. Step or run to resume.'; };
 function replace(input) {
   const validated = validateWorkflow(input);
   stop(); run = undefined; definition = validated;
+  $('question').disabled = $('retry').disabled = false;
+  $('start').textContent = 'Run workflow';
   $('trace').replaceChildren();
   $('status').textContent = 'Workflow ready · ' + definition.length + ' nodes';
   renderGraph();

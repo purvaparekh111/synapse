@@ -7,6 +7,7 @@ const evidenceWords = text => tokens(text).map(word => {
   if (['retain', 'retains', 'retained', 'retention'].includes(word)) return 'retain';
   return word.length > 4 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
 });
+const seedIds = new Set(corpus.map(doc => doc.id));
 const normalized = text => text.normalize('NFKC').replace(/\r\n/g, '\n').trim();
 
 export function createKnowledgeBase(initial = corpus) {
@@ -15,7 +16,9 @@ export function createKnowledgeBase(initial = corpus) {
   let revision = 1;
   const allowed = (principal, source) => roles.has(principal?.role) && (source.role === 'staff' || principal.role === 'admin') &&
     (principal.tenant ? source.tenant === principal.tenant || !source.tenant : !source.tenant);
-  const current = (principal, department) => [...sources.values()].filter(doc => allowed(principal, doc) && (department === 'All' || doc.department === department));
+  const current = (principal, department) => [...sources.values()].filter(doc =>
+    allowed(principal, doc) && (department === 'All' || doc.department === department) &&
+    (doc.tenant || !principal.tenant || !sources.has(principal.tenant + '/' + doc.id)));
 
   function ingest(principal, input) {
     if (!roles.has(principal?.role)) throw Error('Sign in to ingest documents.');
@@ -28,6 +31,7 @@ export function createKnowledgeBase(initial = corpus) {
     }
     const key = (principal.tenant ? principal.tenant + '/' : '') + id;
     const previous = sources.get(key);
+    if (principal.tenant && !previous && seedIds.has(id)) throw Error('Choose a document ID different from the built-in sources.');
     if (previous && (!allowed(principal, previous) || (previous.owner && previous.owner !== principal.id && principal.role !== 'admin') || (!previous.owner && principal.role !== 'admin'))) {
       throw Error('You do not have permission to replace this document.');
     }
@@ -50,12 +54,15 @@ export function createKnowledgeBase(initial = corpus) {
     return {status: previous ? 'updated' : 'created', version: document.version, chunksChanged};
   }
 
-  function ask(principal, {question, department = 'All', previous = ''}) {
+  function ask(principal, {question, department = 'All', previous = '', previousDocument = ''}) {
     if (!roles.has(principal?.role)) throw Error('Sign in to query documents.');
     if (typeof question !== 'string' || !question.trim() || question.length > 400) throw Error('Enter a question up to 400 characters.');
     const started = performance.now();
-    const useMemory = /^(and\b|also\b|what about\b)|\b(it|they|them|that rule|this policy)\b/i.test(question) && !!previous;
-    const query = useMemory ? question + ' ' + String(previous).slice(0, 600) : question;
+    const followup = /^(and\b|also\b|what about\b)|\b(it|they|them|that rule|this policy)\b/i.test(question);
+    const memorySource = followup && previousDocument ? current(principal, department).find(doc => doc.id === previousDocument) : undefined;
+    const useMemory = followup && (!!memorySource || (!previousDocument && typeof previous === 'string' && !!previous));
+    const context = memorySource ? memorySource.title : typeof previous === 'string' ? previous : '';
+    const query = useMemory ? question + ' ' + context.slice(0, 600) : question;
     const key = JSON.stringify([principal.tenant ?? null, principal.role, department]);
     if (!indexes.has(key)) {
       if (indexes.size >= 24) indexes.clear();
@@ -63,14 +70,14 @@ export function createKnowledgeBase(initial = corpus) {
     }
     const index = indexes.get(key);
     const words = [...new Set(evidenceWords(question))];
-    const specific = words.filter(word => !['and', 'also', 'about', 'long', 'many', 'much', 'say', 'happen', 'apply'].includes(word));
+    const specific = words.filter(word => !['and', 'also', 'about', 'long', 'many', 'much', 'say', 'happen', 'apply', 'thi', 'they', 'them'].includes(word));
     const hits = index.search(query, {mode: 'hybrid', k: 12, rerank: true}).hits;
-    const answerHits = hits.map(hit => {
+    const answerHits = hits.filter(hit => !memorySource || hit.chunk.docId === memorySource.id).map(hit => {
       const passageTerms = new Set(evidenceWords(hit.chunk.text));
       const sourceTerms = new Set(evidenceWords(hit.chunk.title + ' ' + hit.chunk.text));
       return {...hit, evidenceOverlap: specific.filter(word => passageTerms.has(word)).length,
         sourceOverlap: specific.filter(word => sourceTerms.has(word)).length};
-    }).filter(({sourceOverlap, similarity}) => useMemory ? similarity > .30 && (sourceOverlap > 0 || specific.length <= 2) :
+    }).filter(({sourceOverlap, similarity}) => useMemory ? similarity > .25 && (specific.length === 0 || sourceOverlap / specific.length >= .5) :
       (sourceOverlap >= 2 && sourceOverlap / Math.max(1, specific.length) >= .50) ||
       (sourceOverlap === 1 && specific.length === 1 && similarity > .38))
       .sort((a, b) => b.evidenceOverlap - a.evidenceOverlap || b.similarity - a.similarity);

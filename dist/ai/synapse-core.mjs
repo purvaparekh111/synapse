@@ -1,3 +1,4 @@
+const skipped = Symbol('skipped');
 const types = new Set(['input', 'retrieve', 'condition', 'tool', 'memory', 'answer']);
 export const sample = [
   {id: 'question', type: 'input', deps: []},
@@ -51,8 +52,10 @@ export function createRun(definition, question, retrieve, {injectFailure = false
     const input = inputs.find(value => typeof value === 'string');
     const passages = inputs.find(Array.isArray) || [];
     const record = (status, detail, attempt) => trace.push({node: node.id, status, detail, attempt, ms: performance.now() - start});
-    if (inputs.includes(false) && node.type !== 'answer') {
-      record('skipped', 'Evidence condition was false.', 0);
+    const blocked = inputs.includes(false) || inputs.includes(skipped);
+    if (blocked && node.type !== 'answer') {
+      values.set(node.id, skipped);
+      record('skipped', 'An upstream evidence branch was skipped.', 0);
       return;
     }
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -74,7 +77,7 @@ export function createRun(definition, question, retrieve, {injectFailure = false
             value = memory.at(-1);
             break;
           case 'answer':
-            value = inputs.includes(false) || !passages.length ? 'Abstained: no matching evidence.' :
+            value = blocked || !passages.length ? 'Abstained: no matching evidence.' :
               passages.map((source, i) => source.text + ' [' + (i + 1) + '] ' + source.title).join('\n');
             break;
         }

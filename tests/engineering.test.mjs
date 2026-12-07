@@ -23,3 +23,11 @@ test('Synapse retries a recoverable failure just once and abstains on an empty b
   assert.ok(noEvidence.trace.some(entry => entry.status === 'skipped'));
   assert.match(noEvidence.trace.at(-1).detail, /Abstained/);
 });
+
+test('Synapse propagates a skipped branch across a chain of tools', () => {
+  const definition = [...sample.slice(0, 4), {id:'extra', type:'tool', deps:['summarize']}, {id:'end', type:'answer', deps:['extra']}];
+  const run = createRun(definition, 'Question without sources?', () => []);
+  while (!run.done) run.step();
+  assert.equal(run.trace.find(entry => entry.node === 'extra').status, 'skipped');
+  assert.match(run.trace.find(entry => entry.node === 'end').detail, /Abstained/);
+});
